@@ -1,0 +1,10 @@
+[Unit]
+Description=Fetch Claude account usage for the desktop meter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I @SCRIPT@
+TimeoutStartSec=120
+SuccessExitStatus=1

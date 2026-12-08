@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Id": "org.pstu.claudeusagemeter",
+        "Name": "Claude Usage Meter",
+        "Description": "Digital meters for the 5-hour and weekly limits of several Claude accounts",
+        "Icon": "utilities-system-monitor",
+        "Category": "System Information",
+        "Authors": [ { "Name": "afridi" } ],
+        "Version": "1.0",
+        "License": "MIT"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,7 @@
+{
+  "accounts": [
+    { "name": "PSTU",   "dir": "~/.claude-pstu" },
+    { "name": "PSTU-1", "dir": "~/.claude-pstu1" },
+    { "name": "PSTU-2", "dir": "~/.claude-pstu2" }
+  ]
+}
