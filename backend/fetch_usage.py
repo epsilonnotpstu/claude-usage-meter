@@ -4,8 +4,10 @@
 Writes ~/.cache/claude-usage-meter/usage.json, which the Plasma widget reads.
 Only calls the usage endpoint and, when a login token has expired, the OAuth
 refresh endpoint. Neither one runs the model, so neither one uses up your limits.
+(The separate keepalive.py is what sends tiny pings, for accounts that opt in.)
 Tokens are never printed or logged.
 """
+import fcntl
 import json
 import os
 import sys
@@ -20,6 +22,8 @@ HERE = Path(__file__).resolve().parent
 CONFIG_FILE = HERE / "config.json"
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "claude-usage-meter"
 OUT_FILE = CACHE_DIR / "usage.json"
+KEEPALIVE_FILE = CACHE_DIR / "keepalive.json"
+LOCK_FILE = CACHE_DIR / ".lock"
 
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
@@ -151,12 +155,44 @@ def account_usage(acc, previous):
     return result
 
 
-def main():
+def lock(blocking=True):
+    """Serialize fetch and keep-alive runs.
+
+    Both may refresh an account's OAuth token, and the refresh token rotates, so
+    two refreshes at once can log the account out. Returns the open lock file
+    (keep it open to hold the lock), or None when non-blocking and busy.
+    """
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    f = open(LOCK_FILE, "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
+    except BlockingIOError:
+        f.close()
+        return None
+    return f
+
+
+def load_keepalive_state():
+    try:
+        return json.loads(KEEPALIVE_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def run():
+    """Fetch every account and write usage.json. Caller must hold lock()."""
     try:
         previous = {a["name"]: a for a in json.loads(OUT_FILE.read_text())["accounts"]}
     except Exception:
         previous = {}
-    accounts = [account_usage(a, previous) for a in load_accounts()]
+    ka_state = load_keepalive_state()
+    accounts = []
+    for acc in load_accounts():
+        result = account_usage(acc, previous)
+        result["keepalive"] = bool(acc.get("keepalive"))
+        if result["keepalive"]:
+            result["ping"] = ka_state.get(acc["name"])
+        accounts.append(result)
     out = {"updated_at": datetime.now(timezone.utc).isoformat(), "accounts": accounts}
     atomic_write(OUT_FILE, json.dumps(out, indent=1), mode=0o644)
     for a in accounts:
@@ -166,6 +202,11 @@ def main():
         print(f"{a['name']:8} 5h={f}% week={w}% status={a['status']}{extra}"
               + (f" [{a['error']}]" if a["error"] else ""))
     return 0 if all(a["status"] == "ok" for a in accounts) else 1
+
+
+def main():
+    with lock():
+        return run()
 
 
 if __name__ == "__main__":

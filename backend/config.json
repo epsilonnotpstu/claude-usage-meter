@@ -1,7 +1,7 @@
 {
   "accounts": [
     { "name": "PSTU",   "dir": "~/.claude-pstu" },
-    { "name": "PSTU-1", "dir": "~/.claude-pstu1" },
-    { "name": "PSTU-2", "dir": "~/.claude-pstu2" }
+    { "name": "PSTU-1", "dir": "~/.claude-pstu1", "keepalive": true },
+    { "name": "PSTU-2", "dir": "~/.claude-pstu2", "keepalive": true }
   ]
 }

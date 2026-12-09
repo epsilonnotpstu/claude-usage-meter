@@ -1,0 +1,9 @@
+[Unit]
+Description=Open a new Claude 5-hour window with a tiny ping when the last one ends
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I @SCRIPT@
+TimeoutStartSec=300

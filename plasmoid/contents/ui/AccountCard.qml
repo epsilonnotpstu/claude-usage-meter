@@ -14,6 +14,9 @@ Rectangle {
     readonly property real wkPct: wk && wk.pct !== null ? wk.pct : 0
     readonly property bool hasData: fh !== null || wk !== null
     readonly property bool problem: acc.status !== "ok" || stale
+    readonly property bool keepalive: acc.keepalive === true
+    readonly property var ping: acc.ping || null
+    readonly property string pingError: ping && ping.ok === false ? (ping.error || "ping failed") : ""
 
     radius: 14 * s
     color: "#0e1218"
@@ -52,6 +55,25 @@ Rectangle {
         if (isNaN(ms)) return -1
         return Math.max(0, Math.min(100, 100 * (1 - ms / windowMs)))
     }
+    function fmtAgo(iso) {
+        if (!iso) return "never"
+        var m = Math.floor((now - new Date(iso).getTime()) / 60000)
+        if (m < 1) return "just now"
+        if (m < 60) return m + "m ago"
+        var h = Math.floor(m / 60)
+        return h < 24 ? h + "h " + (m % 60) + "m ago" : Math.floor(h / 24) + "d ago"
+    }
+    function pingColor() {
+        if (!ping || ping.ok === undefined) return "#6b7787"
+        if (ping.ok) return "#3ddc84"
+        return pingError.indexOf("expired") >= 0 ? "#ff4d4d" : "#ffb020"
+    }
+    function pingDetail() {
+        if (!ping) return "waiting"
+        if (ping.ok === false) return "FAILED"
+        var t = card.fmtAgo(ping.last_ping_at)
+        return ping.backend ? t + " · " + ping.backend : t
+    }
     function statusColor() {
         if (acc.status === "expired") return "#ff4d4d"
         if (acc.status === "error" || stale) return "#ffb020"
@@ -79,6 +101,24 @@ Rectangle {
                 font.bold: true
                 font.pixelSize: 15 * card.s
                 font.letterSpacing: 2 * card.s
+            }
+            // keep-alive badge: this account gets a tiny ping when its 5h window ends
+            Rectangle {
+                visible: card.keepalive
+                implicitWidth: autoText.implicitWidth + 8 * card.s
+                implicitHeight: autoText.implicitHeight + 2 * card.s
+                radius: 3 * card.s
+                color: "transparent"
+                border.color: card.pingColor()
+                border.width: 1
+                Text {
+                    id: autoText
+                    anchors.centerIn: parent
+                    text: "AUTO"
+                    color: card.pingColor()
+                    font.family: "monospace"; font.bold: true
+                    font.pixelSize: 8 * card.s
+                }
             }
             Item { Layout.fillWidth: true }
             Rectangle {
@@ -201,13 +241,30 @@ Rectangle {
                     text: card.fmtAt(wk ? wk.resets_at : null, true)
                     color: "#6b7787"; font.family: "monospace"; font.pixelSize: 10 * card.s
                 }
+                Text {
+                    visible: card.keepalive
+                    text: "PING"; color: card.pingColor(); font.family: "monospace"; font.pixelSize: 10 * card.s
+                }
+                Text {
+                    visible: card.keepalive
+                    Layout.fillWidth: true; horizontalAlignment: Text.AlignRight
+                    text: card.pingDetail()
+                    color: card.ping && card.ping.ok === false ? card.pingColor() : "#e8edf3"
+                    font.family: "monospace"; font.bold: true; font.pixelSize: 11 * card.s
+                }
+                Text {
+                    visible: card.keepalive
+                    Layout.preferredWidth: 62 * card.s; horizontalAlignment: Text.AlignRight
+                    text: card.ping && card.ping.last_ping_at ? card.fmtAt(card.ping.last_ping_at, false) : ""
+                    color: "#6b7787"; font.family: "monospace"; font.pixelSize: 10 * card.s
+                }
             }
         }
 
         Text {
             Layout.fillWidth: true
-            visible: !!acc.error
-            text: acc.error || ""
+            visible: !!(acc.error || card.pingError)
+            text: acc.error || ("ping: " + card.pingError)
             elide: Text.ElideRight
             color: "#ffb020"; font.family: "monospace"; font.pixelSize: 9 * card.s
         }

@@ -28,7 +28,8 @@
 - **Seven-segment readouts** with ghosted unlit segments, like a hardware meter.
 - **Live reset countdowns** for both windows (`4h 22m · 01:49`, `2d 11h · Fri 08:59`), updated every second.
 - **Status per account:** `LIVE`, `STALE`, `OFFLINE · LAST DATA` or `LOGIN EXPIRED`. If a fetch fails, the meter keeps the last good values.
-- **Uses no tokens.** The meter only reads usage data and refreshes logins. It never calls a model, so it does not use up your limits.
+- **The meter uses no tokens.** It only reads usage data and refreshes logins. It never calls a model, so it does not use up your limits.
+- **Optional keep-alive ping.** For accounts you opt in, a tiny ping (about 9 tokens) opens a new 5-hour window as soon as the last one ends, so windows run back to back, 24/7. The card shows an `AUTO` badge and when the last ping went out.
 - **Refreshes expired logins.** It saves the new token back to `.credentials.json` the same way Claude Code does, so the `claude` CLI keeps working.
 - **Panel mode.** In a panel the widget shrinks to compact colored percentages, with full details in the tooltip.
 - **No dependencies.** The backend uses only the Python standard library, and the UI is plain QML.
@@ -46,6 +47,15 @@ backend/fetch_usage.py ──► GET api.anthropic.com/api/oauth/usage   (per ac
         ▲
         │ read every 30 s, countdowns tick every 1 s
 Plasma widget (QML)  ── ↻ button ──► systemctl --user start claude-usage-meter.service
+
+systemd --user timer (every 1 min)
+        │
+        ▼
+backend/keepalive.py  reads usage.json; for "keepalive" accounts whose 5h window ended:
+        ├─ fresh usage check (skip if a window is already open)
+        ├─ POST api.anthropic.com/v1/messages   (Haiku, max_tokens 1, "hi")
+        ├─ confirm resets_at appeared; if not, fall back to `claude --print hi`
+        └─ ~/.cache/claude-usage-meter/keepalive.json → merged into usage.json
 ```
 
 | Component | Path |
@@ -53,6 +63,7 @@ Plasma widget (QML)  ── ↻ button ──► systemctl --user start claude-u
 | Fetcher (Python, stdlib only) | `backend/fetch_usage.py` |
 | Account list | `backend/config.json` |
 | systemd user service + timer | `backend/claude-usage-meter.{service,timer}` |
+| Keep-alive pinger + its timer | `backend/keepalive.py`, `backend/claude-usage-keepalive.{service,timer}` |
 | Plasma 6 widget | `plasmoid/` (`org.pstu.claudeusagemeter`) |
 
 ## Requirements
@@ -84,13 +95,24 @@ Then right-click the desktop → **Add or Manage Widgets…** → drag **Claude 
 {
   "accounts": [
     { "name": "PSTU",   "dir": "~/.claude-pstu" },
-    { "name": "PSTU-1", "dir": "~/.claude-pstu1" },
-    { "name": "PSTU-2", "dir": "~/.claude-pstu2" }
+    { "name": "PSTU-1", "dir": "~/.claude-pstu1", "keepalive": true },
+    { "name": "PSTU-2", "dir": "~/.claude-pstu2", "keepalive": true }
   ]
 }
 ```
 
 `dir` is the account's `CLAUDE_CONFIG_DIR`, the folder that holds its `.credentials.json`. The widget adds a meter for each entry in the list.
+
+### Keep-alive ping
+
+A 5-hour window only starts with your first message. With `"keepalive": true`, `backend/keepalive.py` checks every minute and, once that account's window has ended (or none is running), sends the smallest request it can: Haiku, prompt `hi`, `max_tokens: 1`. That is 8 input tokens and 1 output token. A new window opens right away. Before pinging it re-checks usage, so a window you have already started yourself is left alone. If the API ping does not open a window, it falls back to `claude --print hi`, which is reliable but costs more because the CLI sends its own system prompt. It never pings the same account more than once every 3 minutes.
+
+To turn it off for an account, remove `"keepalive": true` (or set it to `false`). The change applies on the next run, so you do not need to reinstall.
+
+```bash
+python3 backend/keepalive.py --dry-run              # show which accounts would be pinged, send nothing
+journalctl --user -u claude-usage-keepalive -n 20   # ping log
+```
 
 ### Update interval
 
@@ -120,7 +142,7 @@ This removes the timer, the widget and the cached data. It does not touch your C
 ## Privacy & security
 
 - Tokens are read from and written to each account's own `.credentials.json` (mode `0600`). They are never logged, printed or sent anywhere other than Anthropic's own endpoints.
-- The cache file `~/.cache/claude-usage-meter/usage.json` holds only percentages and reset times.
+- The cache files `~/.cache/claude-usage-meter/usage.json` and `keepalive.json` hold only percentages, reset times and ping results.
 
 ## Disclaimer
 

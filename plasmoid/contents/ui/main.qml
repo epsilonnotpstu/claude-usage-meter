@@ -25,6 +25,7 @@ PlasmoidItem {
     toolTipMainText: "Claude Usage"
     toolTipSubText: (usage.accounts || []).map(function (a) {
         return a.name + ": 5h " + pct(a.five_hour) + "  ·  week " + pct(a.seven_day)
+               + (a.keepalive ? "  ·  auto" + (a.ping && a.ping.ok === false ? " (ping failed)" : "") : "")
     }).join("\n")
 
     function pct(w) { return w && w.pct !== null && w.pct !== undefined ? Math.round(w.pct) + "%" : "--" }
