@@ -42,6 +42,7 @@ COOLDOWN_S = 3 * 60     # never ping the same account more often than this
 CONFIRM_DELAYS_S = (5, 15)
 CLI_TIMEOUT_S = 120
 SANDBOX = fu.CACHE_DIR / "sandbox"
+PING_FIELDS = ("backend", "window_until", "input_tokens", "output_tokens", "cost_usd")
 
 
 def utcnow():
@@ -209,11 +210,17 @@ def main():
                 continue
             prev = state.get(acc["name"]) or {}
             now = utcnow().isoformat()
-            if rec is None:  # window already open; remember we looked, keep last ping info
+            if rec is None:
+                # Window already open: remember we looked and keep the last ping's
+                # info, but drop an old failure, which is no longer true.
+                if prev.get("ok") is False:
+                    prev = {k: v for k, v in prev.items() if k not in ("ok", "error")}
                 state[acc["name"]] = {**prev, "last_attempt_at": now}
                 print(f"{acc['name']:8} window already open")
                 continue
             pinged = True
+            if rec["ok"]:  # a new ping replaces the last one's tokens and cost
+                prev = {k: v for k, v in prev.items() if k not in PING_FIELDS}
             entry = {**prev, **rec, "last_attempt_at": now}
             if rec["ok"]:
                 entry["last_ping_at"] = now
