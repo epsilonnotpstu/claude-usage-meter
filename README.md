@@ -66,6 +66,24 @@ backend/keepalive.py  reads usage.json; for "keepalive" accounts whose 5h window
 | Keep-alive pinger + its timer | `backend/keepalive.py`, `backend/claude-usage-keepalive.{service,timer}` |
 | Plasma 6 widget | `plasmoid/` (`org.pstu.claudeusagemeter`) |
 
+## Project structure
+
+```
+claude-usage-meter/
+├── backend/
+│   ├── fetch_usage.py                     # usage fetcher + token refresh (stdlib only)
+│   ├── keepalive.py                       # optional keep-alive pinger
+│   ├── config.json                        # account list
+│   ├── claude-usage-meter.{service,timer}
+│   └── claude-usage-keepalive.{service,timer}
+├── plasmoid/
+│   ├── metadata.json                      # KPackage metadata (org.pstu.claudeusagemeter)
+│   └── contents/ui/                       # main.qml, AccountCard.qml, Gauge.qml, SevenSeg.qml
+├── docs/screenshot.png
+├── install.sh
+└── uninstall.sh
+```
+
 ## Requirements
 
 - KDE Plasma 6 (tested on 6.8, Wayland)
@@ -137,7 +155,7 @@ plasmawindowed org.pstu.claudeusagemeter            # open the widget in its own
 ./uninstall.sh
 ```
 
-This removes the timer, the widget and the cached data. It does not touch your Claude credentials.
+This removes both systemd user timers (fetcher and keep-alive), the widget and the cached data. It does not touch your Claude credentials.
 
 ## Privacy & security
 
@@ -148,6 +166,15 @@ This removes the timer, the widget and the cached data. It does not touch your C
 
 This is an unofficial community project and is not affiliated with Anthropic. It uses the same usage endpoint as Claude Code's `/usage` command. That endpoint is undocumented and may change without notice.
 
+## Contributing
+
+Issues and pull requests are welcome. For larger changes, please open an issue first to discuss what you would like to change. When editing the QML, `plasmawindowed org.pstu.claudeusagemeter` is the quickest way to test the widget in isolation.
+
 ## License
 
-[MIT](LICENSE)
+Released under the [MIT License](LICENSE).
+
+## Author
+
+**Md. Afridi Alom Pranto** — Patuakhali Science and Technology University (PSTU), Bangladesh
+GitHub: [@epsilonnotpstu](https://github.com/epsilonnotpstu)
