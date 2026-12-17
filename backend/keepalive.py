@@ -166,13 +166,18 @@ def keep_alive(acc, dry_run=False):
 # -------------------------------------------------------------------- main
 
 def due_accounts(state, force=False):
-    """Accounts whose window has ended, judged from the cached usage.json only."""
+    """Accounts whose window has ended, judged from the cached usage.json only.
+
+    Also drops a recorded ping failure from state when the cache shows that
+    account's window is open after all (say, the user logged in again and
+    started one): such an account is never due, so nothing else would clear it.
+    Returns (due accounts, whether state changed)."""
     try:
         cached = {a["name"]: a for a in json.loads(fu.OUT_FILE.read_text())["accounts"]}
     except Exception:
         cached = {}
     now = time.time()
-    due = []
+    due, changed = [], False
     for acc in fu.load_accounts():
         if not acc.get("keepalive"):
             continue
@@ -181,9 +186,13 @@ def due_accounts(state, force=False):
             continue
         c = cached.get(acc["name"]) or {}
         if not force and c.get("status") == "ok" and window_open(c.get("five_hour"), now):
+            prev = state.get(acc["name"]) or {}
+            if prev.get("ok") is False:
+                state[acc["name"]] = {k: v for k, v in prev.items() if k not in ("ok", "error")}
+                changed = True
             continue
         due.append(acc)
-    return due
+    return due, changed
 
 
 def main():
@@ -198,8 +207,12 @@ def main():
         return 0
     with held:
         state = fu.load_keepalive_state()
-        due = due_accounts(state, force=args.force)
+        due, cleared = due_accounts(state, force=args.force)
         if not due:
+            if cleared and not args.dry_run:
+                fu.atomic_write(fu.KEEPALIVE_FILE, json.dumps(state, indent=1), mode=0o644)
+                fu.run()  # put the cleared state in usage.json for the widget
+                print("cleared stale ping errors")
             print("no window to open")
             return 0
 
