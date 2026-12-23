@@ -26,7 +26,7 @@
   - Inner ring: **weekly** usage (blue → amber → red)
 - **Pace marker.** A white tick on each ring shows how much of that time window has passed. When the lit segments run ahead of the tick, you are using the limit faster than an even pace.
 - **Seven-segment readouts** with ghosted unlit segments, like a hardware meter.
-- **Live reset countdowns** for both windows (`4h 22m · 01:49`, `2d 11h · Fri 08:59`), updated every second.
+- **Live reset countdowns** for both windows (`4h 22m · 01:49`, `2d 11h · Fri 08:59`), updated every 30 seconds.
 - **Status per account:** `LIVE`, `STALE`, `OFFLINE · LAST DATA` or `LOGIN EXPIRED`. If a fetch fails, the meter keeps the last good values.
 - **The meter uses no tokens.** It only reads usage data and refreshes logins. It never calls a model, so it does not use up your limits.
 - **Optional keep-alive ping.** For accounts you opt in, a tiny ping (about 9 tokens) opens a new 5-hour window as soon as the last one ends, so windows run back to back, 24/7. The card shows an `AUTO` badge and when the last ping went out.

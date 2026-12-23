@@ -62,7 +62,8 @@ PlasmoidItem {
         exec.connectSource(fetchCmd)
     }
 
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: root.now = Date.now() }
+    // Everything on the cards shows whole minutes, and each tick repaints the gauges, so 30 s is enough.
+    Timer { interval: 30000; running: true; repeat: true; onTriggered: root.now = Date.now() }
     Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.reload() }
 
     // ---- panel (compact) form: three small numbers ----

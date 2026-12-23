@@ -124,12 +124,7 @@ Rectangle {
             Rectangle {
                 width: 8 * card.s; height: width; radius: width / 2
                 color: card.statusColor()
-                SequentialAnimation on opacity {
-                    running: !card.problem
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.35; duration: 900 }
-                    NumberAnimation { to: 1.0; duration: 900 }
-                }
+                // no pulse animation here: it forced a 60 fps redraw of the whole desktop
             }
             Text {
                 text: card.statusText()
